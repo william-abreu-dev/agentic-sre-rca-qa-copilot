@@ -1,0 +1,28 @@
+{
+  "name": "agentic-sre-rca-qa-copilot",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "description": "Agentic SRE, Root Cause Analysis (RCA) & Shift-Left QA Copilot: Alert Webhook -> Security/LGPD Log Sanitizer -> Investigator -> Regressive Test & Runbook PR Draft -> HITL Gate.",
+  "scripts": {
+    "test": "node --test tests/sre-guardrails.test.mjs",
+    "test:guardrails": "node --test tests/sre-guardrails.test.mjs",
+    "build:pages": "node scripts/build-pages.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "sre",
+    "observability",
+    "rca",
+    "shift-left-qa",
+    "agentic-ai",
+    "lgpd",
+    "devsecops",
+    "human-in-the-loop",
+    "playwright"
+  ],
+  "author": "William Abreu",
+  "license": "MIT"
+}

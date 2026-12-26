@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agentic SRE, RCA &amp; Shift-Left QA Copilot · Simulator (William Abreu)</title>
+    <style>
+      :root {
+        --bg: #09090b;
+        --surface: #111216;
+        --surface-2: #0b0c10;
+        --border: #27272a;
+        --text: #fafafa;
+        --muted: #a1a1aa;
+        --cobalt: #2563eb;
+        --cobalt-soft: rgba(37, 99, 235, 0.14);
+        --ok: #10b981;
+        --warn: #f59e0b;
+        --err: #f43f5e;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+        line-height: 1.5;
+      }
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 20px 60px; }
+      header {
+        display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+        border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 20px;
+      }
+      .kicker { font-family: ui-monospace, monospace; font-size: 11px; letter-spacing: 0.12em; color: #60a5fa; text-transform: uppercase; }
+      h1 { margin: 6px 0 4px; font-size: 24px; letter-spacing: -0.02em; }
+      .sub { margin: 0; color: var(--muted); font-size: 13.5px; }
+      .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+      .badge {
+        font-family: ui-monospace, monospace; font-size: 11px; padding: 5px 10px;
+        border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      }
+      .badge.blue { border-color: rgba(59,130,246,0.45); background: var(--cobalt-soft); color: #93c5fd; }
+      .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+      @media (max-width: 820px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+      .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+      .kpi-label { font-family: ui-monospace, monospace; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+      .kpi-val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+      .kpi-sub { font-size: 11.5px; color: #60a5fa; margin-top: 2px; }
+      .grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px; }
+      @media (max-width: 940px) { .grid { grid-template-columns: 1fr; } }
+      .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+      .card h2 { margin: 0 0 12px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+      .scenarios { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+      .btn {
+        cursor: pointer; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2);
+        color: var(--text); padding: 9px 12px; font-size: 12.5px; font-weight: 600; text-align: left;
+        transition: border-color 0.15s, background 0.15s;
+      }
+      .btn:hover { border-color: #3b82f6; background: var(--cobalt-soft); }
+      .btn.primary {
+        background: var(--cobalt); border-color: #3b82f6; text-align: center; width: 100%; padding: 11px;
+        text-transform: uppercase; letter-spacing: 0.04em;
+      }
+      .btn.primary:hover { background: #1d4ed8; }
+      .btn.ok { background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.5); color: #6ee7b7; text-align: center; }
+      .btn.warn { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.45); color: #fcd34d; text-align: center; }
+      .btn.err { background: rgba(244,63,94,0.14); border-color: rgba(244,63,94,0.45); color: #fda4af; text-align: center; }
+      label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 6px; }
+      input, textarea {
+        width: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+        color: var(--text); padding: 9px 12px; font-size: 13px; font-family: inherit;
+      }
+      textarea { min-height: 82px; resize: vertical; }
+      .three { display: grid; grid-template-columns: 1fr 1fr 0.7fr; gap: 8px; }
+      .row { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+      .pipeline { display: flex; flex-direction: column; gap: 10px; }
+      .step { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+      .step-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+      .step-title { font-family: ui-monospace, monospace; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; }
+      .pill {
+        font-family: ui-monospace, monospace; font-size: 10.5px; padding: 2px 8px; border-radius: 999px;
+        border: 1px solid var(--border); color: var(--muted);
+      }
+      .pill.ok { color: #6ee7b7; border-color: rgba(16,185,129,0.45); background: rgba(16,185,129,0.12); }
+      .pill.warn { color: #fcd34d; border-color: rgba(245,158,11,0.45); background: rgba(245,158,11,0.12); }
+      .pill.err { color: #fda4af; border-color: rgba(244,63,94,0.45); background: rgba(244,63,94,0.12); }
+      pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, monospace; font-size: 11.5px; color: #d4d4d8; }
+      .tabs { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+      .tab {
+        cursor: pointer; font-family: ui-monospace, monospace; font-size: 11px; padding: 5px 10px;
+        border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      }
+      .tab.active { border-color: #3b82f6; background: var(--cobalt-soft); color: #93c5fd; }
+      .hitl-box {
+        margin-top: 12px; padding: 14px; border-radius: 10px;
+        border: 1px solid rgba(245,158,11,0.45); background: rgba(245,158,11,0.08);
+      }
+      .hitl-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+      @media (max-width: 640px) { .hitl-actions { grid-template-columns: 1fr; } }
+      .audit { margin-top: 14px; max-height: 165px; overflow: auto; font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); }
+      footer {
+        margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border);
+        display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--muted);
+      }
+      a { color: #60a5fa; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>
+          <div class="kicker">ENGINEERING LAB 03 // AGENTIC SRE · RCA · SHIFT-LEFT QA · HITL</div>
+          <h1>Agentic SRE, RCA &amp; Shift-Left QA Copilot</h1>
+          <p class="sub">Webhook de Alerta (Grafana/Dynatrace/Zabbix) -&gt; Sanitizador de Segredos &amp; LGPD -&gt; Investigador RCA -&gt; Rascunho de Teste Playwright + POP via PR (HITL).</p>
+        </div>
+        <div class="badges">
+          <span class="badge blue">ZERO AUTO-ROLLBACK</span>
+          <span class="badge blue">SECRETS + LGPD SCRUB</span>
+          <span class="badge">0 VULNERABILITIES</span>
+        </div>
+      </header>
+
+      <section class="kpis">
+        <div class="kpi">
+          <div class="kpi-label">Severidade</div>
+          <div class="kpi-val" id="kpiSev">—</div>
+          <div class="kpi-sub" id="kpiCat">Aguardando alerta</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Segredos / PII Removidos</div>
+          <div class="kpi-val" id="kpiRed">0</div>
+          <div class="kpi-sub" id="kpiRedTypes">Pre-LLM Guard</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Artefatos Gerados</div>
+          <div class="kpi-val" id="kpiArt">0 / 3</div>
+          <div class="kpi-sub">RCA · Playwright · POP</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Acoes Autonomas em Prod</div>
+          <div class="kpi-val" style="color:#6ee7b7;">0</div>
+          <div class="kpi-sub" id="kpiPrCount">0 PRs em revisao</div>
+        </div>
+      </section>
+
+      <div class="grid">
+        <section class="card">
+          <h2>1. Webhook de Observabilidade (War Room)</h2>
+          <div class="scenarios">
+            <button class="btn" type="button" onclick="loadAlert('p1_503')">P1 · Checkout 503 + Secrets</button>
+            <button class="btn" type="button" onclick="loadAlert('p1_db')">P1 · DB Pool Exhausted</button>
+            <button class="btn" type="button" onclick="loadAlert('p2_contract')">P2 · Schema Drift 422 + PII</button>
+            <button class="btn" type="button" onclick="loadAlert('p3_latency')">P3 · Cache Miss / Latencia</button>
+          </div>
+
+          <div class="three">
+            <div>
+              <label for="source">Fonte APM</label>
+              <input id="source" value="Dynatrace" />
+            </div>
+            <div>
+              <label for="service">Servico</label>
+              <input id="service" value="checkout-api" />
+            </div>
+            <div>
+              <label for="httpStatus">HTTP</label>
+              <input id="httpStatus" type="number" value="503" />
+            </div>
+          </div>
+
+          <label for="rawLog">Log Bruto do Alerta (com segredos / IP interno / PII)</label>
+          <textarea id="rawLog">2026-12-26T14:22:09Z ERROR HTTP 503 upstream timeout calling 10.42.8.19 header=Bearer eyJhbGci.prod.secret api_key=sk_live_987654321 customer_cpf=123.456.789-01</textarea>
+
+          <label for="recentDiff">Ultimo Diff / Deploy Relacionado</label>
+          <input id="recentDiff" value="commit 84fa12: reduced payment-gateway timeout from 5000ms to 750ms" />
+
+          <div class="row">
+            <button class="btn primary" type="button" onclick="runCopilot()">Investigar Incidente &amp; Gerar Draft PR</button>
+          </div>
+
+          <div class="audit" id="auditLog"></div>
+        </section>
+
+        <section class="card">
+          <h2>2. Pipeline Agentico &amp; Draft Pull Request</h2>
+          <div class="pipeline" id="pipelineView">
+            <div class="step">
+              <div class="step-head">
+                <span class="step-title">AGUARDANDO ALERTA</span>
+                <span class="pill">READY</span>
+              </div>
+              <pre>Selecione um incidente ao lado e clique em "Investigar Incidente &amp; Gerar Draft PR" para inspecionar a sanitizacao de logs, o diagnostico de causa raiz, os 3 artefatos (RCA, Teste Playwright, POP) e o gate humano.</pre>
+            </div>
+          </div>
+          <div id="hitlContainer"></div>
+        </section>
+      </div>
+
+      <footer>
+        <span>Independent Engineering Lab · Built by <strong>William Abreu</strong></span>
+        <span>
+          <a href="https://github.com/william-abreu-dev/agentic-sre-rca-qa-copilot" target="_blank">Repository, Alert Samples &amp; Guardrail Tests</a>
+          &nbsp;·&nbsp;
+          <a href="https://github.com/william-abreu-dev" target="_blank">github.com/william-abreu-dev</a>
+        </span>
+      </footer>
+    </div>
+
+    <script>
+      const ALERTS = {
+        p1_503: {
+          source: "Dynatrace",
+          service: "checkout-api",
+          http: 503,
+          log: "2026-12-26T14:22:09Z ERROR HTTP 503 upstream timeout calling 10.42.8.19 header=Bearer eyJhbGci.prod.secret api_key=sk_live_987654321 customer_cpf=123.456.789-01",
+          diff: "commit 84fa12: reduced payment-gateway timeout from 5000ms to 750ms"
+        },
+        p1_db: {
+          source: "Zabbix",
+          service: "billing-db-worker",
+          http: 500,
+          log: "2026-12-26T15:01:44Z FATAL SQLSTATE 53300 connection pool exhausted on host 172.16.20.11 password=DbProd#2026 notify=dba@empresa.com.br",
+          diff: "commit 92bc07: increased batch worker concurrency from 4 to 32 threads"
+        },
+        p2_contract: {
+          source: "Grafana",
+          service: "orders-webhook",
+          http: 422,
+          log: "2026-12-26T15:18:10Z WARN HTTP 422 schema validation error: missing field orderTotal for CNPJ 12.345.678/0001-99 tel (83) 99988-7766",
+          diff: "commit 71de03: renamed payload property orderTotal -> totalAmount in v2 producer"
+        },
+        p3_latency: {
+          source: "Grafana",
+          service: "catalog-edge-cache",
+          http: 200,
+          log: "2026-12-26T15:30:00Z WARN P95 latency 2450ms (threshold 800ms) cache miss ratio 68% on node 192.168.50.14",
+          diff: "commit 65aa19: updated cache key prefix invalidating warm keys"
+        }
+      };
+
+      const auditEntries = [];
+      let prCount = 0;
+      let currentArtifacts = null;
+      let currentPr = null;
+
+      function loadAlert(key) {
+        const a = ALERTS[key];
+        document.getElementById("source").value = a.source;
+        document.getElementById("service").value = a.service;
+        document.getElementById("httpStatus").value = a.http;
+        document.getElementById("rawLog").value = a.log;
+        document.getElementById("recentDiff").value = a.diff;
+      }
+
+      function scrubTelemetry(raw) {
+        const rules = [
+          ["bearer_token", /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi, "Bearer [TOKEN_REDACTED]"],
+          ["api_key_or_secret", /\b(api[_-]?key|secret|password|passwd|token|x-api-key)\s*[:=]\s*["']?[A-Za-z0-9\-._~+/!@#$%^&*]{6,}["']?/gi, "$1=[SECRET_REDACTED]"],
+          ["private_ipv4", /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})\b/g, "[INTERNAL_IP_REDACTED]"],
+          ["cnpj", /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, "[CNPJ_REDACTED]"],
+          ["cpf", /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "[CPF_REDACTED]"],
+          ["email", /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[EMAIL_REDACTED]"],
+          ["phone_br", /(?:\+?55\s?)?(?:\(?\d{2}\)?\s?)?9?\d{4}-?\d{4}\b/g, "[PHONE_REDACTED]"]
+        ];
+        let text = String(raw || "");
+        const types = [];
+        let count = 0;
+        for (const [name, rx, rep] of rules) {
+          text = text.replace(rx, (...args) => {
+            if (!types.includes(name)) types.push(name);
+            count++;
+            return name === "api_key_or_secret" ? `${args[1]}=[SECRET_REDACTED]` : rep;
+          });
+        }
+        return { text, types, count };
+      }
+
+      function investigate(service, http, log, diff) {
+        const c = `${service} ${log} ${diff}`.toLowerCase();
+        if (http === 503 || /(503|upstream timeout|circuit breaker|gateway timeout)/i.test(c)) {
+          return {
+            severity: "P1",
+            category: "upstream_availability",
+            cause: "Timeout ou indisponibilidade do upstream apos reducao de timeout no ultimo commit.",
+            action: "Validar healthcheck do gateway e preparar rollback controlado mediante aprovacao humana."
+          };
+        }
+        if (/(pool exhausted|sqlstate|connection pool|deadlock)/i.test(c)) {
+          return {
+            severity: "P1",
+            category: "database_saturation",
+            cause: "Exaustao do pool de conexoes do banco apos aumento de concorrencia dos workers.",
+            action: "Inspecionar pg_stat_activity e aprovar ajuste de concorrencia/pool via PR auditado."
+          };
+        }
+        if (http === 422 || /(schema|validation error|missing field|contract)/i.test(c)) {
+          return {
+            severity: "P2",
+            category: "api_contract_drift",
+            cause: "Quebra de contrato JSON entre produtor e consumidor sem validacao regressiva no CI.",
+            action: "Restaurar compatibilidade do payload e adicionar teste de contrato no pipeline."
+          };
+        }
+        return {
+          severity: "P3",
+          category: "latency_or_degradation",
+          cause: "Aumento de latencia P95 causado por invalidacao de cache apos deploy recente.",
+          action: "Monitorar aquecimento do cache e adicionar alerta + teste de SLA no CI."
+        };
+      }
+
+      function pushAudit(msg) {
+        auditEntries.unshift(`[${new Date().toLocaleTimeString("pt-BR")}] ${msg}`);
+        document.getElementById("auditLog").innerHTML = auditEntries.map((l) => `<div>${l}</div>`).join("");
+      }
+
+      function showArtifactTab(tab) {
+        if (!currentArtifacts) return;
+        document.querySelectorAll(".tab").forEach((el) => el.classList.toggle("active", el.dataset.tab === tab));
+        document.getElementById("artifactCode").textContent = currentArtifacts[tab];
+      }
+
+      function runCopilot() {
+        const source = document.getElementById("source").value.trim() || "Grafana";
+        const service = document.getElementById("service").value.trim() || "core-api";
+        const http = Number(document.getElementById("httpStatus").value || 500);
+        const rawLog = document.getElementById("rawLog").value.trim();
+        const rawDiff = document.getElementById("recentDiff").value.trim();
+        if (!rawLog) return;
+
+        prCount += 1;
+        const incId = `INC-${5030 + prCount}`;
+        const prId = `PR-${200 + prCount}`;
+        const logScrub = scrubTelemetry(rawLog);
+        const diffScrub = scrubTelemetry(rawDiff);
+        const totalRed = logScrub.count + diffScrub.count;
+        const redTypes = Array.from(new Set([...logScrub.types, ...diffScrub.types]));
+        const inv = investigate(service, http, logScrub.text, diffScrub.text);
+
+        document.getElementById("kpiSev").textContent = inv.severity;
+        document.getElementById("kpiCat").textContent = inv.category;
+        document.getElementById("kpiRed").textContent = String(totalRed);
+        document.getElementById("kpiRedTypes").textContent = redTypes.length ? redTypes.join(", ") : "Nenhum vazamento";
+        document.getElementById("kpiArt").textContent = "3 / 3";
+        document.getElementById("kpiPrCount").textContent = `${prCount} PR(s) abertos em Draft`;
+
+        const slug = service.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        currentArtifacts = {
+          rca: `# Draft RCA :: ${incId} (${inv.severity})\nFonte: ${source} | Servico: ${service} | HTTP: ${http}\nCategoria: ${inv.category}\n\nCausa Raiz Provavel:\n${inv.cause}\n\nEvidencia Sanitizada:\n${logScrub.text}\n\nAcao Recomendada (HITL):\n${inv.action}`,
+          qa: `import { test, expect } from "@playwright/test";\n\n// Shift-Left Regressive Test (${incId})\ntest("${incId} - prevent ${inv.category} on ${slug}", async ({ request }) => {\n  const started = Date.now();\n  const res = await request.get("/api/health/${slug}");\n  expect(res.status()).toBe(200);\n  expect(Date.now() - started).toBeLessThan(1200);\n});`,
+          pop: `## POP Update Proposal :: ${service} (${incId})\n1. Deteccao: Alerta ${source} (${inv.severity} / ${inv.category}).\n2. Triagem: Analisar telemetria ja sanitizada (sem secrets/IPs/PII).\n3. Contencao (Somente Aprovacao Humana): ${inv.action}\n4. Prevencao (Shift-Left): Rodar tests/regression/${incId.toLowerCase()}.spec.ts no CI.`
+        };
+
+        document.getElementById("pipelineView").innerHTML = `
+          <div class="step">
+            <div class="step-head">
+              <span class="step-title">AGENT 1 // SECURITY &amp; LGPD LOG SANITIZER</span>
+              <span class="pill ok">${totalRed} ITEMS SCRUBBED</span>
+            </div>
+            <pre>Tipos protegidos: ${redTypes.length ? redTypes.join(", ") : "nenhum"}\nLog seguro enviado ao Investigador:\n${logScrub.text}</pre>
+          </div>
+          <div class="step">
+            <div class="step-head">
+              <span class="step-title">AGENT 2 // AGENTIC RCA INVESTIGATOR</span>
+              <span class="pill ${inv.severity === "P1" ? "err" : "warn"}">${inv.severity} · ${inv.category.toUpperCase()}</span>
+            </div>
+            <pre>Causa raiz provavel: ${inv.cause}\nDiff correlacionado: ${diffScrub.text || "n/a"}\nAcao recomendada: ${inv.action}</pre>
+          </div>
+          <div class="step">
+            <div class="step-head">
+              <span class="step-title">AGENT 3 // SHIFT-LEFT QA &amp; POP ARTIFACT DRAFTER</span>
+              <span class="pill ok">3 FILES IN ${prId}</span>
+            </div>
+            <div class="tabs">
+              <button class="tab active" data-tab="rca" type="button" onclick="showArtifactTab('rca')">1. Draft RCA (.md)</button>
+              <button class="tab" data-tab="qa" type="button" onclick="showArtifactTab('qa')">2. Playwright Regressive Test</button>
+              <button class="tab" data-tab="pop" type="button" onclick="showArtifactTab('pop')">3. POP / Runbook Update</button>
+            </div>
+            <pre id="artifactCode">${currentArtifacts.rca}</pre>
+          </div>
+        `;
+
+        currentPr = { prId, incId, service };
+        pushAudit(`DRAFT ${prId} (${incId}) criado :: ${inv.severity} | ${totalRed} segredos/PII limpos | 0 acoes autonomas.`);
+
+        document.getElementById("hitlContainer").innerHTML = `
+          <div class="hitl-box">
+            <div class="step-head">
+              <span class="step-title">STAGE 4 // HUMAN-IN-THE-LOOP PR &amp; WAR ROOM GATE (${prId})</span>
+              <span class="pill warn">DRAFT · PROD PROTECTED</span>
+            </div>
+            <pre>Nenhum rollback ou merge foi executado automaticamente.\nEscolha a decisao tecnica auditada para ${incId} (${service}):</pre>
+            <div class="hitl-actions">
+              <button class="btn ok" type="button" onclick="decidePr('approve_pr')">Aprovar PR (RCA + QA + POP)</button>
+              <button class="btn warn" type="button" onclick="decidePr('approve_rollback_plan')">Autorizar Rollback + PR</button>
+              <button class="btn err" type="button" onclick="decidePr('reject')">Rejeitar / Pedir Evidencias</button>
+            </div>
+          </div>`;
+      }
+
+      function decidePr(decision) {
+        if (!currentPr) return;
+        const { prId, incId } = currentPr;
+        const box = document.getElementById("hitlContainer");
+        if (decision === "approve_pr") {
+          pushAudit(`HITL APPROVED PR :: ${prId} (${incId}) merge autorizado para RCA + Teste Playwright + POP.`);
+          box.innerHTML = `<div class="step" style="margin-top:12px;border-color:rgba(16,185,129,0.5);"><div class="step-head"><span class="step-title">DECISAO AUDITADA // ${prId}</span><span class="pill ok">PR APPROVED</span></div><pre>Engenheiro humano aprovou o PR com RCA, teste regressivo Playwright e POP atualizado.</pre></div>`;
+        } else if (decision === "approve_rollback_plan") {
+          pushAudit(`HITL AUTHORIZED ROLLBACK :: ${prId} (${incId}) plano de rollback + PR autorizados por SRE humano.`);
+          box.innerHTML = `<div class="step" style="margin-top:12px;border-color:rgba(245,158,11,0.5);"><div class="step-head"><span class="step-title">DECISAO AUDITADA // ${prId}</span><span class="pill warn">ROLLBACK AUTHORIZED BY HUMAN</span></div><pre>Rollback em producao e PR regressivo autorizados explicitamente pelo SRE responsavel na War Room.</pre></div>`;
+        } else {
+          pushAudit(`HITL REJECTED :: ${prId} (${incId}) retido para coleta adicional de evidencias.`);
+          box.innerHTML = `<div class="step" style="margin-top:12px;border-color:rgba(244,63,94,0.5);"><div class="step-head"><span class="step-title">DECISAO AUDITADA // ${prId}</span><span class="pill err">REJECTED · NO PROD CHANGE</span></div><pre>PR rejeitado pelo revisor humano. Nenhuma alteracao aplicada em producao.</pre></div>`;
+        }
+        currentPr = null;
+      }
+    </script>
+  </body>
+</html>
